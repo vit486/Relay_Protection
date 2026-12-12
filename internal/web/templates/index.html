@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>RelayGen — расчёт РЗА</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Расчёт уставок РЗА блока генератор–трансформатор</h1>
+  <p class="sub">Демо-сборка 0.1.0 · методика временная (НГТУ-2009) · Gate G0 не подписан</p>
+</header>
+
+<form method="post" action="/calculate">
+
+<section>
+  <h2>Проект</h2>
+  <div class="grid">
+    <label>Наименование <input name="project_name" value="{{.Inputs.ProjectName}}" required></label>
+    <label>Разработал <input name="developer" value="{{.Inputs.Developer}}"></label>
+    <label>Проверил <input name="checker" value="{{.Inputs.Checker}}"></label>
+    <label>Схема присоединения
+      <select name="connection">
+        <option value="block" {{if eq .Inputs.Connection "block"}}selected{{end}}>Блок генератор–трансформатор</option>
+        <option value="busbars" {{if eq .Inputs.Connection "busbars"}}selected{{end}}>Сборные шины</option>
+      </select>
+    </label>
+  </div>
+</section>
+
+<section>
+  <h2>Генератор</h2>
+  <div class="grid">
+    <label>Sном, МВА <input type="number" step="any" name="g_s_nom" value="{{.Inputs.Generator.S_nom}}" required></label>
+    <label>Uном, кВ <input type="number" step="any" name="g_u_nom" value="{{.Inputs.Generator.U_nom}}" required></label>
+    <label>Pном, МВт <input type="number" step="any" name="g_p_nom" value="{{.Inputs.Generator.P_nom}}"></label>
+    <label>cos φ <input type="number" step="any" name="g_cos_phi" value="{{.Inputs.Generator.CosPhi}}"></label>
+    <label>I2доп, о.е. <input type="number" step="any" name="g_i2_dop" value="{{.Inputs.Generator.I2_dop_pu}}"></label>
+    <label>Ветвей обмотки статора <input type="number" name="g_branches" value="{{.Inputs.Generator.Branches}}" min="1" max="2"></label>
+  </div>
+</section>
+
+<section>
+  <h2>Трансформатор блока</h2>
+  <div class="grid">
+    <label>Sном, МВА <input type="number" step="any" name="t_s_nom" value="{{.Inputs.Transformer.S_nom}}"></label>
+    <label>U ВН, кВ <input type="number" step="any" name="t_u_hv" value="{{.Inputs.Transformer.U_hv}}"></label>
+    <label>U НН, кВ <input type="number" step="any" name="t_u_lv" value="{{.Inputs.Transformer.U_lv}}"></label>
+    <label>uк, о.е. <input type="number" step="any" name="t_uk" value="{{.Inputs.Transformer.Uk}}"></label>
+  </div>
+</section>
+
+<section>
+  <h2>ТТ / ТН</h2>
+  <div class="grid">
+    <label>Kтт генератора <input type="number" step="any" name="ct_gen" value="{{.Inputs.CT.K_tt_gen}}"></label>
+    <label>Kтт ВН <input type="number" step="any" name="ct_hv" value="{{.Inputs.CT.K_tt_tr_hv}}"></label>
+    <label>Шаг уставки, А <input type="number" step="any" name="ct_step" value="{{.Inputs.CT.StepA}}"></label>
+    <label>Kвн <input type="number" step="any" name="vt_k" value="{{.Inputs.VT.K_vt}}"></label>
+  </div>
+</section>
+
+<section>
+  <h2>Нейтраль</h2>
+  <div class="grid">
+    <label>Тип
+      <select name="neutral_type">
+        <option value="isolated" {{if eq .Inputs.Neutral.Type "isolated"}}selected{{end}}>Изолированная</option>
+        <option value="compensated" {{if eq .Inputs.Neutral.Type "compensated"}}selected{{end}}>Компенсированная</option>
+        <option value="low_ohm" {{if eq .Inputs.Neutral.Type "low_ohm"}}selected{{end}}>Низкоомная</option>
+        <option value="high_ohm" {{if eq .Inputs.Neutral.Type "high_ohm"}}selected{{end}}>Высокоомная</option>
+      </select>
+    </label>
+    <label>Суммарный ёмкостной ток, А <input type="number" step="any" name="neutral_ic" value="{{.Inputs.Neutral.I_c_sum}}"></label>
+  </div>
+</section>
+
+<section>
+  <h2>Токи КЗ (ручной ввод)</h2>
+  <div class="grid">
+    <label>Iк3.max (генератор), А <input type="number" step="any" name="fk_ik3max" value="{{.Inputs.Faults.Ik3_max_gen}}"></label>
+    <label>Iк2.min (генератор), А <input type="number" step="any" name="fk_ik2min" value="{{.Inputs.Faults.Ik2_min_gen}}"></label>
+    <label>Iк.земли.min, А <input type="number" step="any" name="fk_ikgnd" value="{{.Inputs.Faults.Ik_gnd_min}}"></label>
+    <label>Iк3.max (ВН), А <input type="number" step="any" name="fk_ik3max_hv" value="{{.Inputs.Faults.Ik3_max_hv}}"></label>
+  </div>
+</section>
+
+<section>
+  <h2>Выбор защит</h2>
+  <div class="checks">
+    {{range .Registry}}
+      <label class="chk">
+        <input type="checkbox" name="sel_{{.Code}}" {{if index $.Inputs.Selected .Code}}checked{{end}}>
+        <span><b>{{.Code}}</b> — {{.Name}}</span>
+      </label>
+    {{end}}
+  </div>
+</section>
+
+<div class="actions">
+  <button type="submit">Выполнить расчёт</button>
+</div>
+
+</form>
+
+<footer>
+  <p>Методика ЭКРА не утверждена. Все расчёты носят статус <code>pass_with_warnings</code> или <code>missing_data</code> до Gate G0.</p>
+</footer>
+</body>
+</html>

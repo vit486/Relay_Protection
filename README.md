@@ -11,3 +11,18 @@ relaygen/
 ├── internal/web/templates/result.html
 ├── internal/web/static/style.css
 └── README.md
+
+# RelayGen — расчёт уставок РЗА блока генератор–трансформатор
+
+Демо-сборка 0.1.0. Реализует WP-02, WP-05…09 (частично), WP-14 в сжатом виде.
+
+## Требования
+
+- Go 1.23 или новее
+- ОС: Windows, Linux, macOS
+
+## Быстрый старт
+
+```bash
+cd relaygen
+go run ./cmd/relaygen

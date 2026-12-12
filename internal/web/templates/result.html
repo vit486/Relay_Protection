@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>RelayGen — результат</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Результат расчёта</h1>
+  <p class="sub">
+    Проект: <b>{{.Snapshot.Inputs.ProjectName}}</b> ·
+    SHA-256: <code>{{.Snapshot.SHA256}}</code> ·
+    Версия: {{.Snapshot.Meta.AppVersion}}
+  </p>
+  {{if not .GateG0Signed}}
+  <div class="banner">ПРЕДВАРИТЕЛЬНЫЙ ОТЧЁТ. Gate G0 не подписан.</div>
+  {{end}}
+  <div class="actions">
+    <a class="btn" href="/">← Новый расчёт</a>
+    <a class="btn" href="/download/{{.Snapshot.SHA256}}/json">Скачать JSON</a>
+    <a class="btn" href="/download/{{.Snapshot.SHA256}}/docx">Скачать Word</a>
+  </div>
+</header>
+
+{{range .Snapshot.Results}}
+<article class="card status-{{.Status}}">
+  <h2>{{.Code}} — {{.Name}}</h2>
+  <div class="meta">
+    <span class="badge badge-{{.Status}}">{{.Status}}</span>
+    {{if .PrimaryValue}}<span>Iперв = <b>{{printf "%.3f" .PrimaryValue}}</b> {{.Unit}}</span>{{end}}
+    {{if .SecondaryValue}}<span>Iвтор = <b>{{printf "%.3f" .SecondaryValue}}</b></span>{{end}}
+  </div>
+  {{if .Reason}}<p class="reason">{{.Reason}}</p>{{end}}
+  {{if .Warnings}}
+    <ul class="warnings">
+    {{range .Warnings}}<li><b>[{{.Code}}]</b> {{.Message}}</li>{{end}}
+    </ul>
+  {{end}}
+  {{if .Trace}}
+    <h3>Трассировка</h3>
+    <table>
+      <thead><tr><th>Шаг</th><th>Формула</th><th>Подстановка</th><th>Результат</th><th>Ссылка</th></tr></thead>
+      <tbody>
+      {{range .Trace}}
+        <tr><td>{{.Label}}</td><td><code>{{.Formula}}</code></td><td><code>{{.Substitution}}</code></td><td><b>{{.Result}} {{.Unit}}</b></td><td>{{.Ref}}</td></tr>
+      {{end}}
+      </tbody>
+    </table>
+  {{end}}
+  {{if .Checks}}
+    <h3>Проверки</h3>
+    <table>
+      <thead><tr><th>Проверка</th><th>Условие</th><th>Порог</th><th>Факт</th><th>Результат</th></tr></thead>
+      <tbody>
+      {{range .Checks}}
+        <tr>
+          <td>{{.Name}}</td>
+          <td>{{.Condition}}</td>
+          <td>{{printf "%.3f" .Threshold}} {{.Unit}}</td>
+          <td>{{printf "%.3f" .Actual}} {{.Unit}}</td>
+          <td>{{if .Passed}}✅ OK{{else}}❌ FAIL{{end}}</td>
+        </tr>
+      {{end}}
+      </tbody>
+    </table>
+  {{end}}
+  {{if .Refs}}<p class="refs">Ссылки: {{range $i, $r := .Refs}}{{if $i}} · {{end}}{{$r}}{{end}}</p>{{end}}
+</article>
+{{end}}
+
+<footer>
+  <p>Снимок сохранён и содержит SHA-256. Word и JSON сформированы из снимка, а не из live-данных.</p>
+</footer>
+</body>
+</html>

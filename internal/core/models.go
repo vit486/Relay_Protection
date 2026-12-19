@@ -84,12 +84,14 @@ type ProjectInputs struct {
 }
 
 type GeneratorInputs struct {
-	S_nom      float64 // МВА
-	U_nom      float64 // кВ
-	P_nom      float64 // МВт
-	CosPhi     float64
-	I2_dop_pu  float64 // допустимый ток обратной последовательности, о.е.
-	Branches   int     // число параллельных ветвей
+	S_nom       float64 // МВА
+	U_nom       float64 // кВ
+	P_nom       float64 // МВт
+	CosPhi      float64
+	I2_dop_pu   float64 // о.е.
+	Branches    int
+	Xd_pu       float64 // НОВОЕ: Xd синхронное, о.е.
+	Xd_prime_pu float64 // НОВОЕ: X'd переходное, о.е.
 }
 
 type TransformerInputs struct {

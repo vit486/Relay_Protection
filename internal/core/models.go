@@ -47,7 +47,7 @@ type Check struct {
 	Passed    bool    `json:"passed"`
 	Unit      string  `json:"unit,omitempty"`
 }
-
+import "relaygen/internal/charts"
 type ProtectionResult struct {
 	Code           string      `json:"code"`
 	Name           string      `json:"name"`
@@ -61,6 +61,7 @@ type ProtectionResult struct {
 	Warnings       []Warning   `json:"warnings"`
 	Refs           []string    `json:"refs"`
 	Reason         string      `json:"reason,omitempty"`
+	Graphs []charts.Graph `json:"graphs,omitempty"`
 }
 
 // ---- Входные данные (словарь ТЗ §8.1) ----

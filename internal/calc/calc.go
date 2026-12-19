@@ -598,7 +598,7 @@ func Calc40(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
 	var warns []core.Warning
 	if diameter <= 0 {
 		warns = append(warns, core.Warning{
-			Code:    core.Warning.ENG,
+			Code:    core.WEng,
 			Message: "Zср+Zсм <= 0 — характеристика вырождена. Проверьте Zсм.",
 		})
 		diameter = math.Abs(diameter)

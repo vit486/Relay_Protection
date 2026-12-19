@@ -1,0 +1,27 @@
+{
+  "code": "51V",
+  "name": "МТЗ генератора с пуском по напряжению",
+  "method_version": "ekra-656116.360-to-2023-11-8",
+  "source": {
+    "document": "ЭКРА.656116.360 ТО",
+    "revision": "11.2023 (изм. 8)",
+    "section": "4.6",
+    "pages": [104, 109]
+  },
+  "pue_refs": ["Приказ Минэнерго №101, п. 103–108"],
+  "implemented": true,
+  "coefficients": {
+    "k_otc": 1.20,
+    "k_v": 0.90,
+    "k_ch_min": 1.50,
+    "u_blk_pu": 0.60,
+    "step_a": 0.01
+  },
+  "settings_ranges": {
+    "Iсз":   {"min": 0.5, "max": 3.0, "step": 0.01, "default": 1.33, "unit": "о.е."},
+    "Uблок": {"min": 0.3, "max": 0.9, "step": 0.01, "default": 0.60, "unit": "о.е."}
+  },
+  "graphs": [
+    {"type": "mtz_voltage_zone", "label": "Зона срабатывания Iсз(U)"}
+  ]
+}

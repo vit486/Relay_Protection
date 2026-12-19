@@ -1,0 +1,38 @@
+{
+  "code": "40",
+  "name": "Защита от потери возбуждения (с контролем сопротивления)",
+  "method_version": "ekra-656116.360-to-2023-11-8",
+  "source": {
+    "document": "ЭКРА.656116.360 ТО",
+    "revision": "11.2023 (изм. 8)",
+    "section": "4.12",
+    "pages": [149, 156]
+  },
+  "pue_refs": ["Приказ Минэнерго №101, п. 119"],
+  "implemented": true,
+  "coefficients": {
+    "fi_mch_default": 270.0,
+    "k_voz_default": 1.05,
+    "dzcp_default": 80.0,
+    "k_n": 3.0,
+    "t_nom": 0.02,
+    "k_ch_min": 1.5
+  },
+  "settings_ranges": {
+    "Zср":    {"min": 0.100,   "max": 300.000, "step": 0.010, "default": 30.000,  "unit": "Ом"},
+    "Zсм":    {"min": -80.000, "max": 300.000, "step": 0.010, "default": -1.200,  "unit": "Ом"},
+    "Fiмч":   {"min": 0.0,     "max": 359.9,   "step": 0.1,   "default": 270.0,   "unit": "град"},
+    "Квоз":   {"min": 1.0,     "max": 1.5,     "step": 0.01,  "default": 1.05,    "unit": ""},
+    "FXN1":   {"min": 0,       "max": 1,       "step": 1,     "default": 1,       "unit": ""},
+    "dZср":   {"min": 1.0,     "max": 500.0,   "step": 0.1,   "default": 80.0,    "unit": "Ом/с"},
+    "Сигн_t": {"min": 0.0,     "max": 9999.0,  "step": 0.001, "default": 0.500,   "unit": "с"},
+    "Откл_t": {"min": 0.0,     "max": 9999.0,  "step": 0.001, "default": 1.000,   "unit": "с"},
+    "PT_G_t": {"min": 0.0,     "max": 9999.0,  "step": 0.001, "default": 0.500,   "unit": "с"},
+    "I2_t1":  {"min": 0.0,     "max": 9999.0,  "step": 0.001, "default": 1.000,   "unit": "с"},
+    "I2_t2":  {"min": 0.0,     "max": 9999.0,  "step": 0.001, "default": 0.500,   "unit": "с"},
+    "VXN1":   {"min": 0,       "max": 1,       "step": 1,     "default": 0,       "unit": ""}
+  },
+  "graphs": [
+    {"type": "impedance_circle", "label": "Характеристика срабатывания в плоскости R-X"}
+  ]
+}

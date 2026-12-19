@@ -1,0 +1,14 @@
+func Stub(code, name string, m *methods.Method) *core.ProtectionResult {
+	if m != nil && m.Implemented {
+		return &core.ProtectionResult{Code: code, Name: name,
+			MethodVersion: m.MethodVersion, Status: core.StatusValidationError,
+			Reason: "методика помечена implemented=true, но calc не подключён"}
+	}
+	return &core.ProtectionResult{
+		Code: code, Name: name, MethodVersion: "pending",
+		Status: core.StatusMissingData, Unit: "А",
+		Reason: fmt.Sprintf("Методика ЭКРА §%s не загружена (Gate G0)", refOf(m)),
+		Warnings: []core.Warning{{Code: core.EData,
+			Message: "Требуется загрузка методики (ТЗ §2)"}},
+	}
+}

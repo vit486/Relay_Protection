@@ -1,0 +1,37 @@
+{
+  "code": "87G",
+  "name": "Продольная дифференциальная защита генератора",
+  "method_version": "ekra-656116.360-to-2023-11-8",
+  "source": {
+    "document": "ЭКРА.656116.360 ТО",
+    "revision": "11.2023 (изм. 8)",
+    "section": "4.1",
+    "pages": [68, 74]
+  },
+  "pue_refs": ["Приказ Минэнерго №101, п. 103–108"],
+  "implemented": true,
+  "coefficients": {
+    "k_otc_unbalance": 1.5,
+    "unbalance_norm_pu": 0.10,
+    "step_pu": 0.01,
+    "kt1_default": 0.30,
+    "kt2_default": 0.30,
+    "int1_default": 0.80,
+    "int2_default": 1.20,
+    "iots_min": 2.00,
+    "iots_max": 12.00,
+    "iots_default": 6.00,
+    "k_ch_min": 2.00
+  },
+  "settings_ranges": {
+    "Iср0":  {"min": 0.10, "max": 1.20, "step": 0.01, "default": 0.20, "unit": "о.е."},
+    "Kт1":   {"min": 0.20, "max": 0.95, "step": 0.05, "default": 0.30, "unit": ""},
+    "Kт2":   {"min": 0.20, "max": 0.95, "step": 0.05, "default": 0.30, "unit": ""},
+    "Iнт1":  {"min": 0.10, "max": 6.00, "step": 0.01, "default": 0.80, "unit": "о.е."},
+    "Iнт2":  {"min": 0.10, "max": 6.00, "step": 0.01, "default": 1.20, "unit": "о.е."},
+    "Iотс":  {"min": 2.00, "max": 12.00, "step": 0.01, "default": 6.00, "unit": "о.е."}
+  },
+  "graphs": [
+    {"type": "braking_characteristic", "label": "Тормозная характеристика Iд(Iт)"}
+  ]
+}

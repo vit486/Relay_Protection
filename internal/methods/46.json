@@ -1,0 +1,32 @@
+{
+  "code": "46",
+  "name": "Защита от несимметричных КЗ и перегрузок (ТЗОП)",
+  "method_version": "ekra-656116.360-to-2023-11-8",
+  "source": {
+    "document": "ЭКРА.656116.360 ТО",
+    "revision": "11.2023 (изм. 8)",
+    "section": "4.4",
+    "pages": [85, 98]
+  },
+  "pue_refs": ["Приказ Минэнерго №101, п. 109–112"],
+  "implemented": true,
+  "coefficients": {
+    "k_otc_i2pusk": 1.20,
+    "t_min_default": 0.50,
+    "t_max_default": 100.0,
+    "t_cool_default": 600.0,
+    "t_signal_default": 9.0,
+    "dt_selectivity": 0.30,
+    "sqrt3": 1.7320508075688772
+  },
+  "settings_ranges": {
+    "I2пуск": {"min": 0.05, "max": 1.00, "step": 0.01, "default": 0.10, "unit": "о.е."},
+    "A":      {"min": 1.0,  "max": 100.0,"step": 0.1,  "default": 10.0, "unit": "с"},
+    "Tмакс":  {"min": 1.0,  "max": 1000, "step": 1.0,  "default": 100,  "unit": "с"},
+    "Tмин":   {"min": 0.10, "max": 10.0, "step": 0.1,  "default": 0.50, "unit": "с"},
+    "Tохл":   {"min": 10.0, "max": 5000, "step": 10.0, "default": 600,  "unit": "с"}
+  },
+  "graphs": [
+    {"type": "i2t_curve", "label": "Интегральная характеристика t(I2)"}
+  ]
+}

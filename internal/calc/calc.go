@@ -4,6 +4,324 @@ import (
 	"fmt"
 	"math"
 
+	"relaygen/internal/charts"
+	"relaygen/internal/core"
+	"relaygen/internal/methods"
+)
+
+func nominalCurrent(S_mva, U_kv float64) float64 {
+	return S_mva / (math.Sqrt(3) * U_kv) * 1000.0
+}
+
+func roundUp(v, step float64) float64 {
+	if step <= 0 { return v }
+	return math.Ceil(v/step) * step
+}
+
+func fptr(v float64) *float64 { return &v }
+
+func k(m *methods.Method, name string, def float64) float64 {
+	if m != nil {
+		if v, ok := m.Coefficients[name]; ok { return v }
+	}
+	return def
+}
+
+func stub(code, name string, m *methods.Method) *core.ProtectionResult {
+	refs := []string{"Приказ Минэнерго №101"}
+	if m != nil {
+		refs = append(refs, fmt.Sprintf("%s §%s", m.Source.Document, m.Source.Section))
+	}
+	return &core.ProtectionResult{
+		Code: code, Name: name, MethodVersion: "pending",
+		Status: core.StatusMissingData, Unit: "А",
+		Reason: fmt.Sprintf("Методика ЭКРА §%s не загружена или не реализована (Gate G0)", refOf(m)),
+		Warnings: []core.Warning{{Code: core.EData, Message: "Требуется загрузка методики (ТЗ §2)"}},
+		Refs: refs,
+	}
+}
+
+func refOf(m *methods.Method) string {
+	if m != nil { return m.Source.Section }
+	return "?"
+}
+
+// ================== 87G ==================
+
+func Calc87G(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
+	g, ct, f := in.Generator, in.CT, in.Faults
+	I_nom := nominalCurrent(g.S_nom, g.U_nom)
+	I_nom_sec := I_nom / ct.K_tt_gen
+
+	// 1. Iср0 — отстройка от небаланса в нормальном режиме
+	k_otc_unb := k(m, "k_otc_unbalance", 1.5)
+	unb_pu := k(m, "unbalance_norm_pu", 0.10)
+	step_pu := k(m, "step_pu", 0.01)
+	i_sr0_pu := roundUp(k_otc_unb*unb_pu, step_pu)
+
+	// 2. Kт1, Kт2, Iнт1, Iнт2 — из defaults TO (табл. 132)
+	kt1 := k(m, "kt1_default", 0.30)
+	kt2 := k(m, "kt2_default", 0.30)
+	int1 := k(m, "int1_default", 0.80)
+	int2 := k(m, "int2_default", 1.20)
+
+	// 3. Iотс — отстройка от внешнего сквозного тока
+	through_pu := f.Ik3_max_gen / I_nom
+	iots_pu := roundUp(through_pu*1.2, step_pu)
+	if iots_pu < k(m, "iots_min", 2.0) { iots_pu = k(m, "iots_min", 2.0) }
+	if iots_pu > k(m, "iots_max", 12.0) { iots_pu = k(m, "iots_max", 12.0) }
+
+	// 4. Проверка чувствительности (внутреннее 2-фазное КЗ у выводов):
+	//    Iд = Ik2.min, Iт = Ik2.min / 2
+	ik2_pu := f.Ik2_min_gen / I_nom
+	it_pu := ik2_pu / 2.0
+	var isr_fact_pu float64
+	switch {
+	case it_pu <= int1:
+		isr_fact_pu = i_sr0_pu
+	case it_pu <= int2:
+		isr_fact_pu = i_sr0_pu + kt1*(it_pu-int1)
+	default:
+		isr_fact_pu = i_sr0_pu + kt1*(int2-int1) + kt2*(it_pu-int2)
+	}
+	// эффективная уставка — минимум из тормозной и отсечки
+	eff_pickup := math.Min(isr_fact_pu, iots_pu)
+	k_ch := ik2_pu / eff_pickup
+
+	// 5. График тормозной характеристики
+	brakingGraph := build87GGraph(i_sr0_pu, kt1, kt2, int1, int2, iots_pu)
+
+	res := &core.ProtectionResult{
+		Code: "87G", Name: "Продольная ДЗГ",
+		MethodVersion: m.MethodVersion,
+		PrimaryValue: fptr(i_sr0_pu * I_nom),
+		SecondaryValue: fptr(i_sr0_pu * I_nom_sec),
+		Unit: "А",
+		Refs: []string{
+			"Приказ Минэнерго №101, п. 103–108",
+			"ЭКРА.656116.360 ТО, §4.1, стр. 68–74",
+			"Табл. 132 (уставки), рис. 35 (схема)",
+		},
+		Trace: []core.TraceStep{
+			{"Номинальный ток (перв.)", "Iном = Sном/(√3·Uном)",
+				fmt.Sprintf("%g/(√3·%g)", g.S_nom, g.U_nom),
+				fmt.Sprintf("%.2f", I_nom), "А", "ТО §4.1.4.2"},
+			{"Номинальный ток (втор.)", "Iном.вт = Iном/Kтт",
+				fmt.Sprintf("%.2f/%g", I_nom, ct.K_tt_gen),
+				fmt.Sprintf("%.2f", I_nom_sec), "А", "ТО §4.1.4.2"},
+			{"Iср0 (о.е.)", "Iср0 = Kотс·Iнб.макс",
+				fmt.Sprintf("%g·%g", k_otc_unb, unb_pu),
+				fmt.Sprintf("%.2f", i_sr0_pu), "о.е.", "ТО табл. 132"},
+			{"Iср0 (перв.)", "Iср0·Iном",
+				fmt.Sprintf("%.2f·%.2f", i_sr0_pu, I_nom),
+				fmt.Sprintf("%.2f", i_sr0_pu*I_nom), "А", "ТО табл. 132"},
+			{"Iср0 (втор.)", "Iср0·Iном/Kтт",
+				fmt.Sprintf("%.2f·%.2f/%g", i_sr0_pu, I_nom, ct.K_tt_gen),
+				fmt.Sprintf("%.3f", i_sr0_pu*I_nom_sec), "А", "ТО табл. 132"},
+			{"Kт1 / Kт2", "по табл. 132",
+				fmt.Sprintf("%.2f / %.2f", kt1, kt2), "—", "", "ТО табл. 132"},
+			{"Iнт1 / Iнт2", "по табл. 132",
+				fmt.Sprintf("%.2f / %.2f", int1, int2), "о.е.", "", "ТО табл. 132"},
+			{"Iотс (о.е.)", "Iотс ≥ Kотс·Iк.внеш/Iном",
+				fmt.Sprintf("%.2f/%.2f·1.2", f.Ik3_max_gen, I_nom),
+				fmt.Sprintf("%.2f", iots_pu), "о.е.", "ТО §4.1.6.1"},
+			{"Iотс (перв.)", "Iотс·Iном",
+				fmt.Sprintf("%.2f·%.2f", iots_pu, I_nom),
+				fmt.Sprintf("%.2f", iots_pu*I_nom), "А", "ТО §4.1.6.1"},
+		},
+		Checks: []core.Check{
+			{"Чувствительность Kч = Iк2.min/Iср.факт", ">=",
+				k(m, "k_ch_min", 2.0), round2(k_ch), k_ch >= k(m, "k_ch_min", 2.0), "о.е."},
+			{"Iотс в диапазоне терминала 2…12 о.е.", "range",
+				12.0, iots_pu, iots_pu >= 2.0 && iots_pu <= 12.0, "о.е."},
+		},
+		Graphs: brakingGraph,
+	}
+	if !res.Checks[0].Passed || !res.Checks[1].Passed {
+		res.Status = core.StatusFail
+	} else {
+		res.Status = core.StatusPass
+	}
+	return res
+}
+
+func build87GGraph(isr0, kt1, kt2, int1, int2, iots float64) []charts.Graph {
+	pts := []charts.Point{
+		{0, isr0}, {int1, isr0},
+		{int2, isr0 + kt1*(int2-int1)},
+		{5, isr0 + kt1*(int2-int1) + kt2*(5-int2)},
+	}
+	cutoff := []charts.Point{{0, iots}, {5, iots}}
+	svg := charts.LineChart("87G: тормозная характеристика Iд(Iт)", "Iт, о.е.",
+		"Iд, о.е.", []charts.Series{
+			{Name: "Тормозная характеристика", Points: pts, Color: "#2563eb"},
+			{Name: "Отсечка Iотс", Points: cutoff, Color: "#dc2626"},
+		}, 760, 420, false, false, [2]float64{0, 5}, [2]float64{0, math.Max(iots+2, 8)})
+	return []charts.Graph{{
+		Title: "Тормозная характеристика", XLabel: "Iт, о.е.", YLabel: "Iд, о.е.",
+		SVG: svg, Points: pts, Series: []string{"Тормозная характеристика", "Отсечка Iотс"},
+	}}
+}
+
+// ================== 46 ==================
+
+func Calc46(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
+	g, f := in.Generator, in.Faults
+	I_nom := nominalCurrent(g.S_nom, g.U_nom)
+
+	// 1. I2пуск — отстройка от длительно допустимого I2
+	k_otc := k(m, "k_otc_i2pusk", 1.2)
+	i2_dop := g.I2_dop_pu
+	i2pusk_pu := roundUp(k_otc*i2_dop, 0.01)
+
+	// 2. A, Tмакс, Tмин — из методики (пока defaults TO, заменить на уставки)
+	A := k(m, "t_cool_default", 600.0) // заглушка: реальный A из паспорта генератора
+	Tmax := k(m, "t_max_default", 100.0)
+	Tmin := k(m, "t_min_default", 0.5)
+
+	// 3. Проверка: при 2-фазном КЗ I2 = Ik2/√3
+	sqrt3 := k(m, "sqrt3", 1.7320508075688772)
+	i2_fact_pu := (f.Ik2_min_gen / sqrt3) / I_nom
+	k_ch := i2_fact_pu / i2pusk_pu
+
+	// 4. График t(I2)
+	graph := build46Graph(A, i2pusk_pu, Tmax, Tmin)
+
+	res := &core.ProtectionResult{
+		Code: "46", Name: "ТЗОП (несимметричные КЗ и перегрузки)",
+		MethodVersion: m.MethodVersion,
+		PrimaryValue: fptr(i2pusk_pu * I_nom),
+		Unit: "А",
+		Refs: []string{
+			"Приказ Минэнерго №101, п. 109–112",
+			"ЭКРА.656116.360 ТО, §4.4, стр. 85–98",
+			"Формула (22) ТО: t = A/I2²",
+		},
+		Trace: []core.TraceStep{
+			{"Номинальный ток", "Iном = Sном/(√3·Uном)",
+				fmt.Sprintf("%g/(√3·%g)", g.S_nom, g.U_nom),
+				fmt.Sprintf("%.2f", I_nom), "А", "ТО §4.4"},
+			{"I2доп (о.е.)", "из паспорта генератора",
+				fmt.Sprintf("%g", i2_dop), fmt.Sprintf("%.3f", i2_dop), "о.е.", "паспорт Г"},
+			{"I2пуск (о.е.)", "I2пуск = Kотс·I2доп",
+				fmt.Sprintf("%g·%g", k_otc, i2_dop),
+				fmt.Sprintf("%.2f", i2pusk_pu), "о.е.", "ТО §4.4.3.4.4"},
+			{"I2пуск (перв.)", "I2пуск·Iном",
+				fmt.Sprintf("%.2f·%.2f", i2pusk_pu, I_nom),
+				fmt.Sprintf("%.2f", i2pusk_pu*I_nom), "А", "ТО §4.4"},
+			{"Характеристика", "t_ср = A/I2²",
+				fmt.Sprintf("A = %g с", A), fmt.Sprintf("t(1.0) = %g с", A), "с", "формула (22) ТО"},
+			{"Ограничения", "Tмин = %g с, Tмакс = %g с",
+				fmt.Sprintf("%g / %g", Tmin, Tmax),
+				"t_min/t_max по графику", "с", "ТО §4.4.3.4.8"},
+		},
+		Checks: []core.Check{
+			{"Чувствительность Kч = I2факт/I2пуск", ">=", 1.5,
+				round2(k_ch), k_ch >= 1.5, "о.е."},
+		},
+		Graphs: graph,
+	}
+	if res.Checks[0].Passed {
+		res.Status = core.StatusPass
+	} else {
+		res.Status = core.StatusFail
+	}
+	return res
+}
+
+func build46Graph(A, i2pusk, Tmax, Tmin float64) []charts.Graph {
+	// Точки: t = A/I2² для I2 > i2pusk, с ограничениями Tmax/Tmin
+	var pts []charts.Point
+	i2Start := math.Max(i2pusk, 0.05)
+	for i := 0; i < 60; i++ {
+		// логарифмическая шкала
+		t := float64(i) / 59
+		i2 := math.Pow(10, math.Log10(0.1)+t*(math.Log10(10.0)-math.Log10(0.1)))
+		if i2 < i2Start { continue }
+		tt := A / (i2 * i2)
+		if tt > Tmax { tt = Tmax }
+		if tt < Tmin { tt = Tmin }
+		pts = append(pts, charts.Point{X: i2, Y: tt})
+	}
+	// Горизонтальная линия I2пуск (граница срабатывания)
+	boundary := []charts.Point{{i2pusk, Tmin}, {i2pusk, Tmax}}
+
+	svg := charts.LineChart("46: интегральная характеристика t(I2)", "I2, о.е.",
+		"t, с", []charts.Series{
+			{Name: "t = A/I2²", Points: pts, Color: "#2563eb"},
+			{Name: "Граница I2пуск", Points: boundary, Color: "#dc2626"},
+		}, 760, 420, true, true, [2]float64{0.1, 10}, [2]float64{0.05, 1000})
+
+	return []charts.Graph{{
+		Title: "Интегральная характеристика t(I2)", XLabel: "I2, о.е.", YLabel: "t, с",
+		SVG: svg, Points: pts, Series: []string{"t = A/I2²", "Граница I2пуск"},
+	}}
+}
+
+// ================== 51V ==================
+
+func Calc51V(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
+	g, ct, f := in.Generator, in.CT, in.Faults
+	I_nom := nominalCurrent(g.S_nom, g.U_nom)
+	I_nom_sec := I_nom / ct.K_tt_gen
+
+	// 1. Iсз = Kотс · Iном / Kв
+	k_otc := k(m, "k_otc", 1.2)
+	k_v := k(m, "k_v", 0.9)
+	i_sz_pu := roundUp(k_otc/k_v, 0.01)
+
+	// 2. Uблок = 0.6 · Uном
+	u_blk_pu := k(m, "u_blk_pu", 0.6)
+
+	// 3. Проверка чувствительности
+	ik2_pu := f.Ik2_min_gen / I_nom
+	k_ch := ik2_pu / i_sz_pu
+
+	res := &core.ProtectionResult{
+		Code: "51V", Name: "МТЗ генератора с пуском по напряжению",
+		MethodVersion: m.MethodVersion,
+		PrimaryValue: fptr(i_sz_pu * I_nom),
+		SecondaryValue: fptr(i_sz_pu * I_nom_sec),
+		Unit: "А",
+		Refs: []string{
+			"Приказ Минэнерго №101, п. 103–108",
+			"ЭКРА.656116.360 ТО, §4.6, стр. 104–109",
+		},
+		Trace: []core.TraceStep{
+			{"Номинальный ток", "Iном = Sном/(√3·Uном)",
+				fmt.Sprintf("%g/(√3·%g)", g.S_nom, g.U_nom),
+				fmt.Sprintf("%.2f", I_nom), "А", "ТО §4.6.4"},
+			{"Iсз (о.е.)", "Iсз = Kотс · Iном / Kв",
+				fmt.Sprintf("%g/%g", k_otc, k_v),
+				fmt.Sprintf("%.2f", i_sz_pu), "о.е.", "ТО §4.6 (временная)"},
+			{"Iсз (перв.)", "Iсз·Iном",
+				fmt.Sprintf("%.2f·%.2f", i_sz_pu, I_nom),
+				fmt.Sprintf("%.2f", i_sz_pu*I_nom), "А", ""},
+			{"Iсз (втор.)", "Iсз·Iном/Kтт",
+				fmt.Sprintf("%.2f·%.2f/%g", i_sz_pu, I_nom, ct.K_tt_gen),
+				fmt.Sprintf("%.3f", i_sz_pu*I_nom_sec), "А", ""},
+			{"Uблок", "Uблок = %g·Uном", fmt.Sprintf("%g", u_blk_pu),
+				fmt.Sprintf("%.2f", u_blk_pu), "о.е.", "ТО §4.6"},
+		},
+		Checks: []core.Check{
+			{"Чувствительность Kч = Iк2.min/Iсз", ">=",
+				k(m, "k_ch_min", 1.5), round2(k_ch), k_ch >= k(m, "k_ch_min", 1.5), "о.е."},
+		},
+	}
+	if res.Checks[0].Passed {
+		res.Status = core.StatusPass
+	} else {
+		res.Status = core.StatusFail
+	}
+	return res
+}
+
+func round2(v float64) float64 { return math.Round(v*100) / 100 }package calc
+
+import (
+	"fmt"
+	"math"
+
 	"relaygen/internal/core"
 )
 

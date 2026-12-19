@@ -569,3 +569,131 @@ func Calc59(in *core.ProjectInputs) *core.ProtectionResult {
 func round2(v float64) float64 {
 	return math.Round(v*100) / 100
 }
+
+// -------- 40: Потеря возбуждения --------
+func Calc40(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
+	g, ct, vt := in.Generator, in.CT, in.VT
+
+	// База сопротивления
+	Z_base := g.U_nom * g.U_nom / g.S_nom // Ом
+
+	// Ф-ла 98: Zср = Xd · Uном²/Sном
+	zcp := g.Xd_pu * Z_base
+	// Ф-ла 99: Zсм = -0.5·X'd · Uном²/Sном
+	zcm := -0.5 * g.Xd_prime_pu * Z_base
+
+	// Ф-ла 97: Zвт = Zперв · Kтт/Kтн
+	ktt := ct.K_tt_gen
+	kvn := vt.K_vt
+	if kvn <= 0 { kvn = 100 }
+	zcp_sec := zcp * ktt / kvn
+	zcm_sec := zcm * ktt / kvn
+
+	fi_mch := k(m, "fi_mch_default", 270.0)
+	fi_rad := fi_mch * math.Pi / 180
+
+	// Характеристика: диаметр = Zср + Zсм, проходит через начало координат, открыта к Fi мч.
+	// Центр = ((Zср+Zсм)/2)·e^(j·Fi_мч)
+	diameter := zcp + zcm
+	var warns []core.Warning
+	if diameter <= 0 {
+		warns = append(warns, core.Warning{
+			Code:    core.Warning.ENG,
+			Message: "Zср+Zсм <= 0 — характеристика вырождена. Проверьте Zсм.",
+		})
+		diameter = math.Abs(diameter)
+	}
+	radius := diameter / 2
+	centerR := radius * math.Cos(fi_rad)
+	centerX := radius * math.Sin(fi_rad)
+	farR := diameter * math.Cos(fi_rad)
+	farX := diameter * math.Sin(fi_rad)
+
+	// Границы для графика
+	minR := math.Min(centerR-radius, 0) - radius*0.1
+	maxR := math.Max(centerR+radius, 0) + radius*0.1
+	minX := math.Min(centerX-radius, 0) - radius*0.1
+	maxX := math.Max(centerX+radius, 0) + radius*0.1
+
+	svg := charts.ImpedanceChart(
+		"40: характеристика срабатывания Ф<(dZ)",
+		"R, Ом", "X, Ом",
+		[]charts.CircleDef{{
+			CenterX: centerR, CenterY: centerX, Radius: radius,
+			Color: "#2563eb", Label: fmt.Sprintf("D = %.2f Ом", diameter),
+		}},
+		[]charts.PointMarker{
+			{X: 0, Y: 0, Color: "#6b7280", Label: "0"},
+			{X: farR, Y: farX, Color: "#059669",
+				Label: fmt.Sprintf("Zср = %.2f Ом", zcp), OffsetX: 6, OffsetY: -6},
+		},
+		760, 420, [2]float64{minR, maxR}, [2]float64{minX, maxX},
+	)
+
+	res := &core.ProtectionResult{
+		Code: "40", Name: "Потеря возбуждения (с контролем сопротивления)",
+		MethodVersion: m.MethodVersion,
+		PrimaryValue: fptr(zcp), Unit: "Ом",
+		Refs: []string{
+			"Приказ Минэнерго №101, п. 119",
+			"ЭКРА.656116.360 ТО, §4.12, стр. 149–156",
+			"Формулы (95)–(101), табл. 222",
+		},
+		Warnings: warns,
+		Trace: []core.TraceStep{
+			{"База сопротивления", "Zбаз = Uном²/Sном",
+				fmt.Sprintf("%g²/%g", g.U_nom, g.S_nom),
+				fmt.Sprintf("%.3f", Z_base), "Ом", "ТО §4.12.7.1"},
+			{"Xd (о.е.)", "из паспорта генератора",
+				fmt.Sprintf("%g", g.Xd_pu), fmt.Sprintf("%.3f", g.Xd_pu), "о.е.", "паспорт Г"},
+			{"X'd (о.е.)", "из паспорта генератора",
+				fmt.Sprintf("%g", g.Xd_prime_pu), fmt.Sprintf("%.3f", g.Xd_prime_pu), "о.е.", "паспорт Г"},
+			{"Zср (перв.)", "Zср = Xd·Uном²/Sном  (98)",
+				fmt.Sprintf("%g·%g", g.Xd_pu, Z_base),
+				fmt.Sprintf("%.3f", zcp), "Ом", "ТО ф-ла 98"},
+			{"Zсм (перв.)", "Zсм = -0.5·X'd·Uном²/Sном  (99)",
+				fmt.Sprintf("-0.5·%g·%g", g.Xd_prime_pu, Z_base),
+				fmt.Sprintf("%.3f", zcm), "Ом", "ТО ф-ла 99"},
+			{"Zср (втор.)", "Zср.вт = Zср·Kтт/Kтн  (97)",
+				fmt.Sprintf("%.3f·%g/%g", zcp, ktt, kvn),
+				fmt.Sprintf("%.3f", zcp_sec), "Ом", "ТО ф-ла 97"},
+			{"Zсм (втор.)", "Zсм.вт = Zсм·Kтт/Kтн  (97)",
+				fmt.Sprintf("%.3f·%g/%g", zcm, ktt, kvn),
+				fmt.Sprintf("%.3f", zcm_sec), "Ом", "ТО ф-ла 97"},
+			{"Fi мч", "угол макс. чувствительности",
+				fmt.Sprintf("%g°", fi_mch), fmt.Sprintf("%g", fi_mch), "°", "ТО табл. 222"},
+			{"Диаметр", "D = Zср + Zсм",
+				fmt.Sprintf("%.3f + %.3f", zcp, zcm),
+				fmt.Sprintf("%.3f", diameter), "Ом", "ТО §4.12.3.4.4"},
+			{"Центр", "C = (D/2)·e^(j·Fi_мч)",
+				fmt.Sprintf("%.3f·e^(j·%g°)", radius, fi_mch),
+				fmt.Sprintf("R=%.3f, X=%.3f", centerR, centerX), "Ом", "ТО §4.12.3.4.4"},
+		},
+		Checks: []core.Check{
+			{"Zср в диапазоне 0.1…300 Ом", "range", 300.0, zcp,
+				zcp >= 0.1 && zcp <= 300.0, "Ом"},
+			{"Zсм в диапазоне -80…+300 Ом", "range", 300.0, zcm,
+				zcm >= -80.0 && zcm <= 300.0, "Ом"},
+			{"Характеристика не вырождена (D > 0)", ">", 0.0, diameter,
+				diameter > 0, "Ом"},
+		},
+		Graphs: []charts.Graph{{
+			Title: "Характеристика Ф<(dZ) в плоскости R-X",
+			XLabel: "R, Ом", YLabel: "X, Ом",
+			SVG: svg,
+			Points: []charts.Point{
+				{X: 0, Y: 0},
+				{X: farR, Y: farX},
+			},
+			Series: []string{"Окружность", "Zср"},
+		}},
+	}
+	if len(warns) > 0 {
+		res.Status = core.StatusPassWithWarnings
+	} else if res.Checks[0].Passed && res.Checks[1].Passed && res.Checks[2].Passed {
+		res.Status = core.StatusPass
+	} else {
+		res.Status = core.StatusFail
+	}
+	return res
+}

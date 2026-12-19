@@ -91,11 +91,13 @@ func NewServer(dataDir string) (*Server, error) {
 		 Calc: func(in *core.ProjectInputs) *core.ProtectionResult {
 			 return calc.Stub("49R", "Перегрузка ротора", mtds["49R"])
 		 }},
-		{Code: "40", Name: "Потеря возбуждения", MethodVersion: "pending",
-		 PUE: "п. 119", Applies: core.Always,
-		 Calc: func(in *core.ProjectInputs) *core.ProtectionResult {
-			 return calc.Stub("40", "Потеря возбуждения", mtds["40"])
-		 }},
+		{Code: "40", Name: "Потеря возбуждения (с контролем R)",
+		MethodVersion: "ekra-to-4.12",
+		PUE: "п. 119",
+		Applies: core.Always,
+		Calc: func(in *core.ProjectInputs) *core.ProtectionResult {
+			return calc.Calc40(in, mtds["40"])
+		}},
 		{Code: "81", Name: "Асинхронный режим / частота", MethodVersion: "pending",
 		 PUE: "п. 120", Applies: core.Always,
 		 Calc: func(in *core.ProjectInputs) *core.ProtectionResult {

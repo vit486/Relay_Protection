@@ -37,6 +37,10 @@
     <label>cos φ <input type="number" step="any" name="g_cos_phi" value="{{.Inputs.Generator.CosPhi}}"></label>
     <label>I2доп, о.е. <input type="number" step="any" name="g_i2_dop" value="{{.Inputs.Generator.I2_dop_pu}}"></label>
     <label>Ветвей обмотки статора <input type="number" name="g_branches" value="{{.Inputs.Generator.Branches}}" min="1" max="2"></label>
+    <label>Xd (синхронное), о.е.
+    <input type="number" step="0.01" name="g_xd" value="{{.Inputs.Generator.Xd_pu}}"></label>
+    <label>X'd (переходное), о.е.
+    <input type="number" step="0.01" name="g_xd_prime" value="{{.Inputs.Generator.Xd_prime_pu}}"></label>
   </div>
 </section>
 

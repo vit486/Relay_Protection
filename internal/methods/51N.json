@@ -1,0 +1,11 @@
+{
+  "code": "59",
+  "name": "Защита от повышения напряжения",
+  "method_version": "pending",
+  "source": {"document": "ЭКРА.656116.360 ТО", "revision": "11.2023", "section": "4.5", "pages": [99, 103]},
+  "pue_refs": ["Приказ Минэнерго №101, п. 116–118"],
+  "implemented": false,
+  "coefficients": {},
+  "settings_ranges": {},
+  "graphs": []
+}

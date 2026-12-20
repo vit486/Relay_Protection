@@ -90,8 +90,8 @@ type GeneratorInputs struct {
 	CosPhi      float64
 	I2_dop_pu   float64 // о.е.
 	Branches    int
-	Xd_pu       float64 // НОВОЕ: Xd синхронное, о.е.
-	Xd_prime_pu float64 // НОВОЕ: X'd переходное, о.е.
+	Xd_pu       float64 // Xd синхронное реактивное сопротивление, о.е.
+	Xd_prime_pu float64 // X'd переходное реактивное сопротивление, о.е.
 }
 
 type TransformerInputs struct {

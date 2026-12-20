@@ -40,14 +40,17 @@ func NewServer(dataDir string) (*Server, error) {
 		return nil, err
 	}
 
-	idx, err := template.ParseFS(templateFS, "templates/index.html")
-	if err != nil {
-		return nil, err
-	}
-	res, err := template.ParseFS(templateFS, "templates/result.html")
-	if err != nil {
-		return nil, err
-	}
+	funcs := template.FuncMap{
+	"safeHTML": func(s string) template.HTML { return template.HTML(s) },
+}
+idx, err := template.New("index.html").Funcs(funcs).ParseFS(templateFS, "templates/index.html")
+if err != nil {
+	return nil, err
+}
+res, err := template.New("result.html").Funcs(funcs).ParseFS(templateFS, "templates/result.html")
+if err != nil {
+	return nil, err
+}
 
 	// Загрузка методик из methods/*.json (отсутствие файлов — не ошибка)
 	mtds, err := methods.LoadDir("./methods")
@@ -420,16 +423,4 @@ func parseInputs(r *http.Request) core.ProjectInputs {
 		in.Selected[code] = r.FormValue("sel_"+code) == "on"
 	}
 	return in
-}
-
-funcs := template.FuncMap{
-	"safeHTML": func(s string) template.HTML { return template.HTML(s) },
-}
-idx, err := template.New("index.html").Funcs(funcs).ParseFS(templateFS, "templates/index.html")
-if err != nil {
-	return nil, err
-}
-res, err := template.New("result.html").Funcs(funcs).ParseFS(templateFS, "templates/result.html")
-if err != nil {
-	return nil, err
 }

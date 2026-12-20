@@ -46,6 +46,29 @@ func refOf(m *methods.Method) string {
 	return "?"
 }
 
+func toCoreGraph(g charts.Graph) core.Graph {
+	pts := make([]core.Point, 0, len(g.Points))
+	for _, p := range g.Points {
+		pts = append(pts, core.Point{X: p.X, Y: p.Y})
+	}
+	return core.Graph{
+		Title:  g.Title,
+		XLabel: g.XLabel,
+		YLabel: g.YLabel,
+		SVG:    g.SVG,
+		Points: pts,
+		Series: g.Series,
+	}
+}
+
+func toCoreGraphs(gs []charts.Graph) []core.Graph {
+	out := make([]core.Graph, 0, len(gs))
+	for _, g := range gs {
+		out = append(out, toCoreGraph(g))
+	}
+	return out
+}
+
 // ================== 87G ==================
 
 func Calc87G(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
@@ -135,7 +158,7 @@ func Calc87G(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
 			{"Iотс в диапазоне терминала 2…12 о.е.", "range",
 				12.0, iots_pu, iots_pu >= 2.0 && iots_pu <= 12.0, "о.е."},
 		},
-		Graphs: brakingGraph,
+		Graphs: toCoreGraphs(brakingGraph),
 	}
 	if !res.Checks[0].Passed || !res.Checks[1].Passed {
 		res.Status = core.StatusFail
@@ -219,7 +242,7 @@ func Calc46(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
 			{"Чувствительность Kч = I2факт/I2пуск", ">=", 1.5,
 				round2(k_ch), k_ch >= 1.5, "о.е."},
 		},
-		Graphs: graph,
+		Graphs: toCoreGraphs(brakingGraph),
 	}
 	if res.Checks[0].Passed {
 		res.Status = core.StatusPass
@@ -677,7 +700,7 @@ func Calc40(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
 			{"Характеристика не вырождена (D > 0)", ">", 0.0, diameter,
 				diameter > 0, "Ом"},
 		},
-		Graphs: []charts.Graph{{
+		Graphs: toCoreGraphs([]charts.Graph{{
 			Title: "Характеристика Ф<(dZ) в плоскости R-X",
 			XLabel: "R, Ом", YLabel: "X, Ом",
 			SVG: svg,
@@ -686,7 +709,7 @@ func Calc40(in *core.ProjectInputs, m *methods.Method) *core.ProtectionResult {
 				{X: farR, Y: farX},
 			},
 			Series: []string{"Окружность", "Zср"},
-		}},
+		}}),
 	}
 	if len(warns) > 0 {
 		res.Status = core.StatusPassWithWarnings

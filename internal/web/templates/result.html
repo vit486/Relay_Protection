@@ -69,6 +69,21 @@
 </article>
 {{end}}
 
+{{range .Graphs}}
+  <div class="graph">
+    <h4>{{.Title}}</h4>
+    {{.SVG | safeHTML}}
+  </div>
+  {{if .Points}}
+    <table>
+      <thead><tr><th>X</th><th>Y</th></tr></thead>
+      <tbody>
+      {{range .Points}}<tr><td>{{printf "%.3f" .X}}</td><td>{{printf "%.3f" .Y}}</td></tr>{{end}}
+      </tbody>
+    </table>
+  {{end}}
+{{end}}
+  
 <footer>
   <p>Снимок сохранён и содержит SHA-256. Word и JSON сформированы из снимка, а не из live-данных.</p>
 </footer>

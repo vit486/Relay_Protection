@@ -421,3 +421,15 @@ func parseInputs(r *http.Request) core.ProjectInputs {
 	}
 	return in
 }
+
+funcs := template.FuncMap{
+    "safeHTML": func(s string) template.HTML { return template.HTML(s) },
+}
+idx, err := template.New("index.html").Funcs(funcs).ParseFS(templateFS, "templates/index.html")
+if err != nil {
+    return nil, err
+}
+res, err := template.New("result.html").Funcs(funcs).ParseFS(templateFS, "templates/result.html")
+if err != nil {
+    return nil, err
+}
